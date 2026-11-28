@@ -1,0 +1,59 @@
+#!/sbin/sh
+# OrangeFox Flashable Installer for Win11 System Launcher (POCO M6 Pro 5G - sky)
+# Safe install: keeps stock launcher intact as fallback (zero bootloop risk!)
+
+OUTFD=$2
+ZIPFILE=$3
+
+ui_print() {
+  echo -e "ui_print $1\nui_print" >> /proc/self/fd/$OUTFD
+}
+
+abort_safe() {
+  ui_print "[!] $1"
+  rm -rf "$TMPDIR"
+  exit 1
+}
+
+ui_print "========================================="
+ui_print "  Win11 System Launcher (sky A17)        "
+ui_print "========================================="
+
+TMPDIR=/tmp/win11_launcher_inst
+rm -rf "$TMPDIR"
+mkdir -p "$TMPDIR"
+
+unzip -o "$ZIPFILE" "system_files/*" -d "$TMPDIR" >/dev/null 2>&1 || abort_safe "Failed to extract ZIP."
+
+mount /product 2>/dev/null; mount -o remount,rw /product 2>/dev/null
+mount /system 2>/dev/null; mount -o remount,rw /system 2>/dev/null
+mount /system_root 2>/dev/null; mount -o remount,rw /system_root 2>/dev/null
+
+TARGET_BASE=""
+for d in "/product" "/system/product" "/system_root/system/product" "/system" "/system_root/system"; do
+  if [ -d "$d/priv-app" ] && touch "$d/priv-app/.rw_test" 2>/dev/null; then
+    rm -f "$d/priv-app/.rw_test"
+    TARGET_BASE="$d"
+    break
+  fi
+done
+
+[ -z "$TARGET_BASE" ] && abort_safe "No writable priv-app partition found. Mount Product & System in OrangeFox."
+
+ui_print "- Installing to $TARGET_BASE/priv-app/Win11Launcher/"
+mkdir -p "$TARGET_BASE/priv-app/Win11Launcher"
+cp -f "$TMPDIR/system_files/Win11Launcher.apk" "$TARGET_BASE/priv-app/Win11Launcher/Win11Launcher.apk" || abort_safe "Copy APK failed."
+chmod 0755 "$TARGET_BASE/priv-app/Win11Launcher"
+chmod 0644 "$TARGET_BASE/priv-app/Win11Launcher/Win11Launcher.apk"
+chown -R 0:0 "$TARGET_BASE/priv-app/Win11Launcher" 2>/dev/null
+restorecon -R "$TARGET_BASE/priv-app/Win11Launcher" 2>/dev/null
+
+if [ -d "$TARGET_BASE/etc/permissions" ]; then
+  cp -f "$TMPDIR/system_files/privapp-permissions-win11launcher.xml" "$TARGET_BASE/etc/permissions/privapp-permissions-win11launcher.xml"
+  chmod 0644 "$TARGET_BASE/etc/permissions/privapp-permissions-win11launcher.xml"
+  restorecon "$TARGET_BASE/etc/permissions/privapp-permissions-win11launcher.xml" 2>/dev/null
+fi
+
+rm -rf "$TMPDIR"
+ui_print "- SUCCESS! Reboot to System and press Home to choose Windows 11 Desktop."
+exit 0
