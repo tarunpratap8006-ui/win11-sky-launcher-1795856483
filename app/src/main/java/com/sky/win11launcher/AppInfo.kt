@@ -6,5 +6,5 @@ data class AppInfo(
     val label: String,
     val packageName: String,
     val icon: Drawable,
-    val isVirtualThisPc: Boolean = false
+    val virtualType: String? = null
 )
