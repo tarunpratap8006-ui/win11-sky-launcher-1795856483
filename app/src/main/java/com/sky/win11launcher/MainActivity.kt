@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private var allApps: List<AppInfo> = emptyList()
     private var filteredApps: List<AppInfo> = emptyList()
     private var desktopApps: List<AppInfo> = emptyList()
+    private val activeAndroidApps = mutableListOf<AppInfo>()
     private var torchOn = false
     private var floatingWindowMode = true
 
@@ -151,6 +152,7 @@ class MainActivity : AppCompatActivity() {
             "NOTEPAD" -> winManager.openNotepad()
             "CALC" -> extraApps.openCalculator()
             "CMD" -> extraApps.openTerminal()
+            "PAINT" -> extraApps.openPaint()
             "WIN_SETTINGS" -> winManager.openWindowsSettings(
                 isFloatingModeOn = { floatingWindowMode },
                 onToggleFloatingMode = { enabled ->
@@ -361,7 +363,7 @@ class MainActivity : AppCompatActivity() {
                 setImageResource(iconRes)
                 layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply { marginEnd = marginPx }
                 setPadding(5, 5, 5, 5)
-                if (isOpen) setBackgroundResource(R.drawable.bg_tile)
+                if (isOpen) setBackgroundResource(R.drawable.bg_tile_active)
                 setOnClickListener {
                     val existing = winManager.openWindows.find { it.id == winId || (type == "NOTEPAD" && it.id.startsWith("notepad_")) }
                     if (existing != null) winManager.toggleFromTaskbar(existing) else openBuiltInPcApp(type)
@@ -389,8 +391,31 @@ class MainActivity : AppCompatActivity() {
             taskbarPinnedRow.addView(pill)
         }
 
+        // Show currently opened / active Android apps on Taskbar with glowing indicator!
+        for (app in activeAndroidApps) {
+            val iv = ImageView(this).apply {
+                setImageDrawable(app.icon)
+                layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply { marginEnd = marginPx }
+                setPadding(4, 4, 4, 4)
+                setBackgroundResource(R.drawable.bg_tile_active)
+                setOnClickListener { closeOverlays(); launchApp(app.packageName) }
+                setOnLongClickListener {
+                    activeAndroidApps.removeAll { it.packageName == app.packageName }
+                    rebuildTaskbar()
+                    Toast.makeText(this@MainActivity, "Removed ${app.label} from Taskbar", Toast.LENGTH_SHORT).show()
+                    true
+                }
+            }
+            taskbarPinnedRow.addView(iv)
+        }
+
+        // Pinned Android apps (skip duplicates already in activeAndroidApps)
         val pinned = prefs.getTaskbarPinned()
-        val items = if (pinned.isNotEmpty()) allApps.filter { pinned.contains(it.packageName) } else emptyList()
+        val activePkgs = activeAndroidApps.map { it.packageName }.toSet()
+        val items = if (pinned.isNotEmpty()) {
+            allApps.filter { pinned.contains(it.packageName) && it.packageName !in activePkgs }
+        } else emptyList()
+
         for (app in items) {
             val iv = ImageView(this).apply {
                 setImageDrawable(app.icon)
@@ -459,24 +484,35 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Cannot open app", Toast.LENGTH_SHORT).show()
             return
         }
+
+        // Track active Android app on the bottom Windows 11 Taskbar!
+        val appObj = allApps.find { it.packageName == pkg }
+        if (appObj != null) {
+            activeAndroidApps.removeAll { it.packageName == pkg }
+            activeAndroidApps.add(0, appObj)
+            if (activeAndroidApps.size > 6) activeAndroidApps.removeAt(activeAndroidApps.lastIndex)
+            rebuildTaskbar()
+        }
+
+        // IMPORTANT: NO FLAG_ACTIVITY_LAUNCH_ADJACENT (that caused split-screen!).
+        // Use clean NEW_TASK + Freeform windowing mode + centered bounds ON TOP of Desktop!
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         if (forceFloating) {
             try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 val options = ActivityOptions.makeBasic()
                 try {
                     val m = ActivityOptions::class.java.getMethod(
                         "setLaunchWindowingMode",
                         Int::class.javaPrimitiveType
                     )
-                    m.invoke(options, 5)
+                    m.invoke(options, 5) // WINDOWING_MODE_FREEFORM
                 } catch (_: Exception) {}
 
                 val dm = resources.displayMetrics
-                val left = (dm.widthPixels * 0.06f).toInt()
-                val top = (dm.heightPixels * 0.08f).toInt()
-                val right = (dm.widthPixels * 0.94f).toInt()
+                val left = (dm.widthPixels * 0.08f).toInt()
+                val top = (dm.heightPixels * 0.07f).toInt()
+                val right = (dm.widthPixels * 0.92f).toInt()
                 val bottom = (dm.heightPixels * 0.78f).toInt()
                 options.launchBounds = Rect(left, top, right, bottom)
 

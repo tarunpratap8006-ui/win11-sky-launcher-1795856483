@@ -2,12 +2,16 @@ package com.sky.win11launcher
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -29,7 +33,7 @@ class WinExtraApps(
     private val d = context.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * d).toInt()
 
-    // ==================== MICROSOFT STORE ====================
+    // ==================== MICROSOFT STORE (WINDOWS 11 APPS EDITION) ====================
     fun openMicrosoftStore() {
         wm.openOrFocus("ms_store", "Microsoft Store — Windows 11", "Store") {
             val root = LinearLayout(context).apply {
@@ -38,7 +42,6 @@ class WinExtraApps(
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             }
 
-            // Store Search Header
             val topBar = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -47,7 +50,7 @@ class WinExtraApps(
             }
 
             val etSearch = EditText(context).apply {
-                hint = "Search apps, games, movies..."
+                hint = "Search Windows & Microsoft apps..."
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.parseColor("#8FA3B8"))
                 textSize = 12f
@@ -64,7 +67,7 @@ class WinExtraApps(
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(i)
                 } catch (_: Exception) {
-                    wm.openEdgeBrowser("https://play.google.com/store/search?q=${Uri.encode(query)}")
+                    wm.openEdgeBrowser("https://apps.microsoft.com/search?query=${Uri.encode(query)}")
                 }
             }
 
@@ -127,33 +130,42 @@ class WinExtraApps(
                 ).apply { bottomMargin = dp(12) }
             }
             banner.addView(TextView(context).apply {
-                text = "Microsoft Store for Windows 11"
+                text = "Microsoft Store — Windows 11 Apps"
                 setTextColor(Color.WHITE)
                 textSize = 15f
                 setTypeface(null, Typeface.BOLD)
             })
             banner.addView(TextView(context).apply {
-                text = "Essential PC & Android Apps • Tap Get to install"
+                text = "Built-in Windows apps & official Microsoft PC suite"
                 setTextColor(Color.parseColor("#D6EEFF"))
                 textSize = 11f
                 setPadding(0, dp(3), 0, 0)
             })
             body.addView(banner)
 
-            val catalog = listOf(
-                Triple("Microsoft Edge", "Fast & secure AI browser", "com.microsoft.emmx"),
-                Triple("Microsoft 365 (Office)", "Word, Excel & PowerPoint", "com.microsoft.office.officehubrow"),
-                Triple("Visual Studio Code (Web)", "Code editor in Edge PC", "URL:https://vscode.dev"),
-                Triple("WhatsApp", "Messaging & video calls", "com.whatsapp"),
-                Triple("Telegram", "Fast cloud messenger", "org.telegram.messenger"),
-                Triple("YouTube", "Videos, music & live streams", "com.google.android.youtube"),
-                Triple("Spotify", "Music & podcasts", "com.spotify.music"),
-                Triple("VLC Media Player", "Play any video or audio format", "org.videolan.vlc"),
-                Triple("Termux", "Linux terminal environment", "com.termux"),
-                Triple("ZArchiver", "Archive & file manager", "ru.zdevs.zarchiver")
+            data class StoreItem(val name: String, val desc: String, val action: String, val btnText: String)
+
+            val winApps = listOf(
+                StoreItem("🎨 Microsoft Paint", "Draw & sketch in a Windows 11 floating window", "BUILTIN:PAINT", "Open"),
+                StoreItem("🧮 Windows Calculator", "Standard dark PC calculator", "BUILTIN:CALC", "Open"),
+                StoreItem("⬛ Windows Terminal (CMD)", "Windows Command Prompt & shell", "BUILTIN:CMD", "Open"),
+                StoreItem("📝 Windows Notepad", "Plain text & code editor with Save", "BUILTIN:NOTEPAD", "Open"),
+                StoreItem("🌐 Microsoft Edge", "Windows 11 Desktop PC browser", "BUILTIN:EDGE", "Open"),
+                StoreItem("📘 Microsoft Word", "Create & edit Word documents (PC Web)", "URL:https://www.office.com/launch/word", "Open"),
+                StoreItem("📗 Microsoft Excel", "Spreadsheets & formulas (PC Web)", "URL:https://www.office.com/launch/excel", "Open"),
+                StoreItem("📙 Microsoft PowerPoint", "Presentations & slides (PC Web)", "URL:https://www.office.com/launch/powerpoint", "Open"),
+                StoreItem("📧 Microsoft Outlook", "Mail & Calendar for Windows", "URL:https://outlook.live.com", "Open"),
+                StoreItem("☁ Microsoft OneDrive", "Windows cloud storage & files", "URL:https://onedrive.live.com", "Open"),
+                StoreItem("🤖 Microsoft Copilot", "Windows 11 AI assistant", "URL:https://copilot.microsoft.com", "Open"),
+                StoreItem("💻 Visual Studio Code", "Full VS Code IDE in PC floating window", "URL:https://vscode.dev", "Open"),
+                StoreItem("🎮 Xbox Cloud Gaming", "Play Xbox & PC games in Edge", "URL:https://www.xbox.com/play", "Open"),
+                StoreItem("💬 Microsoft Teams", "Meetings, chat & calls (Microsoft)", "PKG:com.microsoft.teams", "Get"),
+                StoreItem("📄 Microsoft 365 App", "Official Office app (Word, Excel, PPT)", "PKG:com.microsoft.office.officehubrow", "Get"),
+                StoreItem("🖥 Windows App (RDP)", "Connect to a real Windows PC remotely", "PKG:com.microsoft.rdc.androidx", "Get"),
+                StoreItem("🔗 Link to Windows", "Sync phone with Windows 11 PC", "PKG:com.microsoft.appmanager", "Get")
             )
 
-            for ((name, desc, target) in catalog) {
+            for (item in winApps) {
                 val card = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -174,41 +186,146 @@ class WinExtraApps(
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
                 info.addView(TextView(context).apply {
-                    text = name
+                    text = item.name
                     setTextColor(Color.WHITE)
                     textSize = 12.5f
                     setTypeface(null, Typeface.BOLD)
                 })
                 info.addView(TextView(context).apply {
-                    text = desc
+                    text = item.desc
                     setTextColor(Color.parseColor("#9FB0C4"))
                     textSize = 10.5f
                 })
 
-                val btnGet = TextView(context).apply {
-                    text = if (target.startsWith("URL:")) "Open" else "Get"
+                val btn = TextView(context).apply {
+                    text = item.btnText
                     setTextColor(Color.WHITE)
                     textSize = 11.5f
                     setTypeface(null, Typeface.BOLD)
                     background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#FF0078D4"))
+                        setColor(Color.parseColor(if (item.btnText == "Open") "#FF0078D4" else "#FF107C10"))
                         cornerRadius = dp(6).toFloat()
                     }
                     setPadding(dp(14), dp(6), dp(14), dp(6))
                     setOnClickListener {
-                        if (target.startsWith("URL:")) {
-                            wm.openEdgeBrowser(target.removePrefix("URL:"))
-                        } else {
-                            openPlayApp(target)
+                        when {
+                            item.action == "BUILTIN:PAINT" -> openPaint()
+                            item.action == "BUILTIN:CALC" -> openCalculator()
+                            item.action == "BUILTIN:CMD" -> openTerminal()
+                            item.action == "BUILTIN:NOTEPAD" -> wm.openNotepad()
+                            item.action == "BUILTIN:EDGE" -> wm.openEdgeBrowser()
+                            item.action.startsWith("URL:") -> wm.openEdgeBrowser(item.action.removePrefix("URL:"))
+                            item.action.startsWith("PKG:") -> openPlayApp(item.action.removePrefix("PKG:"))
                         }
                     }
                 }
 
                 card.addView(info)
-                card.addView(btnGet)
+                card.addView(btn)
                 body.addView(card)
             }
 
+            root
+        }
+    }
+
+    // ==================== BUILT-IN MICROSOFT PAINT ====================
+    fun openPaint() {
+        wm.openOrFocus("win11_paint", "Paint — Untitled.png", "Paint") {
+            val root = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.parseColor("#FF202530"))
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+
+            val strokes = mutableListOf<Pair<Path, Paint>>()
+            var curColor = Color.BLACK
+            var curWidth = 8f
+            var curPath: Path? = null
+
+            val canvasView = object : View(context) {
+                override fun onDraw(canvas: Canvas) {
+                    canvas.drawColor(Color.WHITE)
+                    for ((p, paint) in strokes) {
+                        canvas.drawPath(p, paint)
+                    }
+                }
+
+                override fun onTouchEvent(event: MotionEvent): Boolean {
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            val p = Path().apply { moveTo(event.x, event.y) }
+                            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                color = curColor
+                                style = Paint.Style.STROKE
+                                strokeWidth = curWidth
+                                strokeCap = Paint.Cap.ROUND
+                                strokeJoin = Paint.Join.ROUND
+                            }
+                            curPath = p
+                            strokes.add(p to paint)
+                            invalidate()
+                            return true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            curPath?.lineTo(event.x, event.y)
+                            invalidate()
+                            return true
+                        }
+                    }
+                    return super.onTouchEvent(event)
+                }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            }
+
+            val toolbar = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundColor(Color.parseColor("#FF181D27"))
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+            }
+
+            val colors = listOf(Color.BLACK, Color.parseColor("#E81123"), Color.parseColor("#0078D4"), Color.parseColor("#107C10"), Color.parseColor("#FFB900"), Color.WHITE)
+            for (c in colors) {
+                toolbar.addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        setColor(c)
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(dp(1), Color.LTGRAY)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(6) }
+                    setOnClickListener { curColor = c; curWidth = if (c == Color.WHITE) 24f else 8f }
+                })
+            }
+
+            toolbar.addView(TextView(context).apply {
+                text = "Undo"
+                setTextColor(Color.WHITE)
+                textSize = 11f
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                setBackgroundColor(Color.parseColor("#33FFFFFF"))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) }
+                setOnClickListener {
+                    if (strokes.isNotEmpty()) {
+                        strokes.removeAt(strokes.lastIndex)
+                        canvasView.invalidate()
+                    }
+                }
+            })
+
+            toolbar.addView(TextView(context).apply {
+                text = "Clear"
+                setTextColor(Color.parseColor("#FF8A80"))
+                textSize = 11f
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                setBackgroundColor(Color.parseColor("#33FFFFFF"))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) }
+                setOnClickListener { strokes.clear(); canvasView.invalidate() }
+            })
+
+            root.addView(toolbar)
+            root.addView(canvasView)
             root
         }
     }
@@ -269,31 +386,18 @@ class WinExtraApps(
 
             fun onKey(k: String) {
                 when (k) {
-                    "C" -> {
-                        current = "0"; stored = 0.0; pendingOp = null; resetNext = false
-                        tvExpr.text = ""; tvDisplay.text = "0"
-                    }
-                    "⌫" -> {
-                        current = if (current.length > 1) current.dropLast(1) else "0"
-                        tvDisplay.text = current
-                    }
-                    "%" -> {
-                        val v = (current.toDoubleOrNull() ?: 0.0) / 100.0
-                        current = fmt(v); tvDisplay.text = current
-                    }
+                    "C" -> { current = "0"; stored = 0.0; pendingOp = null; resetNext = false; tvExpr.text = ""; tvDisplay.text = "0" }
+                    "⌫" -> { current = if (current.length > 1) current.dropLast(1) else "0"; tvDisplay.text = current }
+                    "%" -> { current = fmt((current.toDoubleOrNull() ?: 0.0) / 100.0); tvDisplay.text = current }
                     "+", "-", "×", "÷" -> {
                         if (pendingOp != null && !resetNext) compute()
                         stored = current.toDoubleOrNull() ?: 0.0
-                        pendingOp = k
-                        resetNext = true
-                        tvExpr.text = "${fmt(stored)} $k"
+                        pendingOp = k; resetNext = true; tvExpr.text = "${fmt(stored)} $k"
                     }
                     "=" -> {
                         if (pendingOp != null) {
                             tvExpr.text = "${fmt(stored)} $pendingOp $current ="
-                            compute()
-                            pendingOp = null
-                            resetNext = true
+                            compute(); pendingOp = null; resetNext = true
                         }
                     }
                     "." -> {
@@ -302,11 +406,8 @@ class WinExtraApps(
                         tvDisplay.text = current
                     }
                     else -> {
-                        if (resetNext || current == "0" || current == "Error") {
-                            current = k; resetNext = false
-                        } else {
-                            current += k
-                        }
+                        if (resetNext || current == "0" || current == "Error") { current = k; resetNext = false }
+                        else current += k
                         tvDisplay.text = current
                     }
                 }
@@ -323,9 +424,7 @@ class WinExtraApps(
             for (r in rows) {
                 val rowView = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                        topMargin = dp(5)
-                    }
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(5) }
                 }
                 for (k in r) {
                     val weight = if (k == "0") 2f else 1f
@@ -352,7 +451,6 @@ class WinExtraApps(
                 }
                 root.addView(rowView)
             }
-
             root
         }
     }
@@ -424,10 +522,8 @@ class WinExtraApps(
                     else -> {
                         try {
                             val proc = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
-                            val reader = BufferedReader(InputStreamReader(proc.inputStream))
-                            val errReader = BufferedReader(InputStreamReader(proc.errorStream))
-                            val outText = reader.readText()
-                            val errText = errReader.readText()
+                            val outText = BufferedReader(InputStreamReader(proc.inputStream)).readText()
+                            val errText = BufferedReader(InputStreamReader(proc.errorStream)).readText()
                             if (outText.isNotEmpty()) tvOut.append(outText)
                             if (errText.isNotEmpty()) tvOut.append(errText)
                             if (outText.isEmpty() && errText.isEmpty()) tvOut.append("(Done)\n")
@@ -458,7 +554,6 @@ class WinExtraApps(
             inputBar.addView(tvPrompt)
             inputBar.addView(etCmd)
             inputBar.addView(btnRun)
-
             root.addView(scroll)
             root.addView(inputBar)
             root
