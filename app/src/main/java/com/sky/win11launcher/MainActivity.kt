@@ -378,12 +378,7 @@ class MainActivity : AppCompatActivity() {
 
         val msg = String.format(
             Locale.US,
-            "Device: POCO M6 Pro 5G (sky)
-OS: Infinity-X Android 17 (Win11 UI)
-
-Local Disk (C:)
-Used: %.1f GB / %.1f GB
-Free: %.1f GB",
+            "Device: POCO M6 Pro 5G (sky)\nOS: Infinity-X Android 17 (Win11 UI)\n\nLocal Disk (C:)\nUsed: %.1f GB / %.1f GB\nFree: %.1f GB",
             usedGb, totalGb, availGb
         )
         AlertDialog.Builder(this)
